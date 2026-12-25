@@ -7,6 +7,7 @@ The target system is intentionally AArch64-only: it has `/system/bin/linker64` b
 ## Completed in this branch
 
 - Vendor ABI advertisement is restricted to `arm64-v8a`.
+- Vendor default properties select `ro.zygote=zygote64` and 64-bit dex2oat; obsolete ARM32 secondary-runtime hints are removed so vendor defaults cannot override the GSI's 64-bit-only zygote selection.
 - The 32-bit BoringSSL self-test executable and its init service are removed.
 - The AArch64 BoringSSL self-test and its `reboot_on_failure` protection remain.
 - CI checks the ABI properties and verifies that the retained BoringSSL test is ELF64/AArch64.
