@@ -94,18 +94,18 @@ require(read(p)==expected,"unreviewed build.prop changes")
 # GSI and select a 32-bit secondary zygote that the system image does not ship.
 p="default.prop"
 expected=original(p)
-old=b"ro.zygote=zygote64_32\\n"
+old=b"ro.zygote=zygote64_32\n"
 require(expected.count(old)==1,"unexpected stock zygote setting")
-expected=expected.replace(old,b"ro.zygote=zygote64\\n",1)
-for line in (b"ro.bionic.2nd_arch=arm\\n",
-             b"ro.bionic.2nd_cpu_variant=cortex-a53\\n",
-             b"dalvik.vm.isa.arm.variant=cortex-a53\\n",
-             b"dalvik.vm.isa.arm.features=default\\n"):
+expected=expected.replace(old,b"ro.zygote=zygote64\n",1)
+for line in (b"ro.bionic.2nd_arch=arm\n",
+             b"ro.bionic.2nd_cpu_variant=cortex-a53\n",
+             b"dalvik.vm.isa.arm.variant=cortex-a53\n",
+             b"dalvik.vm.isa.arm.features=default\n"):
     require(expected.count(line)==1,"unexpected stock 32-bit runtime property")
     expected=expected.replace(line,b"",1)
 expected=expected.replace(
-    b"ro.zygote=zygote64\\n",
-    b"ro.zygote=zygote64\\ndalvik.vm.dex2oat64.enabled=true\\n",
+    b"ro.zygote=zygote64\n",
+    b"ro.zygote=zygote64\ndalvik.vm.dex2oat64.enabled=true\n",
     1,
 )
 require(read(p)==expected,"default.prop must select the AArch64-only zygote and dex2oat")
