@@ -3,21 +3,45 @@ on:
   pull_request:
     paths:
       - 'build.prop'
-      - 'etc/**'
+      - 'default.prop'
+      - 'ueventd.rc'
+      - 'app/**'
       - 'bin/**'
-      - 'lib/modules/**'
+      - 'etc/**'
+      - 'firmware/**'
+      - 'framework/**'
+      - 'lib/**'
+      - 'lib64/**'
+      - 'odm/**'
+      - 'overlay/**'
+      - 'rfs/**'
       - 'tools/**'
       - '.github/workflows/android17-vendor-audit.yml'
   push:
     branches: [main]
     paths:
       - 'build.prop'
-      - 'etc/**'
+      - 'default.prop'
+      - 'ueventd.rc'
+      - 'app/**'
       - 'bin/**'
-      - 'lib/modules/**'
+      - 'etc/**'
+      - 'firmware/**'
+      - 'framework/**'
+      - 'lib/**'
+      - 'lib64/**'
+      - 'odm/**'
+      - 'overlay/**'
+      - 'rfs/**'
       - 'tools/**'
       - '.github/workflows/android17-vendor-audit.yml'
   workflow_dispatch:
+    inputs:
+      require_64_bit_only:
+        description: Fail unless vendor userland is entirely ELF64/AArch64
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -39,7 +63,13 @@ jobs:
           mkdir -p artifacts
           python3 tools/audit-vendor.py artifacts/vendor-audit.json
           python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
-          python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json --audit-report artifacts/vendor-audit.json
+          validator_args=(artifacts/android17-readiness.json
+            --audit-report artifacts/vendor-audit.json
+            --abi-report artifacts/vendor-abi-audit.json)
+          if [[ "${{ inputs.require_64_bit_only }}" == "true" ]]; then
+            validator_args+=(--require-64-bit-only)
+          fi
+          python3 tools/validate-android17-vendor.py "${validator_args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

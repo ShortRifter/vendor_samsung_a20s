@@ -7,8 +7,24 @@ on:
         required: false
         type: string
   push:
-    branches: [main, fix/pronto-wlan-module-abi]
-    paths: ['etc/**', 'ueventd.rc', 'bin/**', 'tools/reconstruct-vendor.py', 'tools/audit-vendor.py', 'tools/pronto-release-tag.txt']
+    branches: [main]
+    # Rebuild whenever any source tree copied into vendor.img or any build helper changes.
+    paths:
+      - 'build.prop'
+      - 'default.prop'
+      - 'ueventd.rc'
+      - 'app/**'
+      - 'bin/**'
+      - 'etc/**'
+      - 'firmware/**'
+      - 'framework/**'
+      - 'lib/**'
+      - 'lib64/**'
+      - 'odm/**'
+      - 'overlay/**'
+      - 'rfs/**'
+      - 'tools/**'
+      - '.github/workflows/reconstruct-vendor.yml'
 permissions:
   contents: write
 

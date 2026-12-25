@@ -57,6 +57,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", nargs="?", type=pathlib.Path)
     parser.add_argument("--audit-report", type=pathlib.Path)
+    parser.add_argument(
+        "--abi-report",
+        type=pathlib.Path,
+        help="JSON output from audit-elf-abis.py",
+    )
+    parser.add_argument(
+        "--require-64-bit-only",
+        action="store_true",
+        help="fail unless vendor userland contains only ELF64/AArch64",
+    )
     args = parser.parse_args()
 
     build = properties(read("build.prop"))
@@ -219,6 +229,64 @@ def main():
     else:
         warn("pass --audit-report to cross-check the complete module inventory report")
 
+    # The checked-in donor still contains legacy 32-bit payloads. Keep routine
+    # CI diagnostic so blockers can be inventoried, but never call that state
+    # a clean Android 17 readiness pass.
+    abi_status = "NOT_CHECKED"
+    abi_counts = None
+    if args.abi_report:
+        try:
+            abi_audit = json.loads(args.abi_report.read_text())
+            abi_counts = abi_audit.get("counts")
+            required_counts = (
+                "non_aarch64_total_including_archives",
+                "elf64_aarch64_standalone",
+                "elf64_aarch64_embedded_in_archives",
+                "init_services_with_elf32_executable",
+            )
+            counts_valid = (
+                isinstance(abi_counts, dict)
+                and all(
+                    isinstance(abi_counts.get(key), int)
+                    and not isinstance(abi_counts.get(key), bool)
+                    and abi_counts[key] >= 0
+                    for key in required_counts
+                )
+            )
+            if not counts_valid:
+                abi_status = "INVALID"
+                require(False, "ABI audit report is missing valid architecture counts")
+            else:
+                aarch64_total = (
+                    abi_counts["elf64_aarch64_standalone"]
+                    + abi_counts["elf64_aarch64_embedded_in_archives"]
+                )
+                abi_clean = (
+                    abi_counts["non_aarch64_total_including_archives"] == 0
+                    and aarch64_total > 0
+                    and abi_counts["init_services_with_elf32_executable"] == 0
+                )
+                abi_status = "PASS" if abi_clean else "BLOCKED"
+                if args.require_64_bit_only:
+                    require(
+                        abi_clean,
+                        "vendor userland contains only ELF64/AArch64 binaries and no 32-bit init services",
+                    )
+                elif not abi_clean:
+                    warn(
+                        "64-bit-only migration remains blocked: "
+                        f"{abi_counts['non_aarch64_total_including_archives']} non-AArch64 ELF files and "
+                        f"{abi_counts['init_services_with_elf32_executable']} 32-bit init service targets remain"
+                    )
+        except (OSError, json.JSONDecodeError) as exc:
+            abi_status = "INVALID"
+            require(False, f"unable to read ABI audit report: {exc}")
+    elif args.require_64_bit_only:
+        abi_status = "NOT_CHECKED"
+        require(False, "--require-64-bit-only requires --abi-report")
+    else:
+        warn("pass --abi-report to include the ELF architecture inventory in readiness status")
+
     result = {
         "scope": "static vendor payload checks only",
         "device": build.get("ro.product.vendor.model", "unknown"),
@@ -230,7 +298,17 @@ def main():
         "sepolicy_version": sepolicy,
         "vintf_target_level": target_level,
         "boot_tested": False,
-        "status": "PASS_STATIC_CHECKS" if not errors else "FAIL",
+        "abi_migration": {
+            "status": abi_status,
+            "strict_enforced": args.require_64_bit_only,
+            "counts": abi_counts,
+        },
+        "status": (
+            "FAIL" if errors else
+            "PASS_STATIC_BASELINE_WITH_ABI_BLOCKERS" if abi_status == "BLOCKED" else
+            "PASS_STATIC_CHECKS_ABI_NOT_AUDITED" if abi_status == "NOT_CHECKED" else
+            "PASS_STATIC_CHECKS"
+        ),
         "checks_passed": checks,
         "warnings": warnings,
         "errors": errors,

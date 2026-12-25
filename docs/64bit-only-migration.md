@@ -55,13 +55,19 @@ The audio service is declared twice; the later `init.qcom.rc` declaration uses `
 
 The diagnostic CI run scans standalone ELF files and native ELF members embedded in APK, JAR, APEX, CAPEX and ZIP files. The current source baseline contains 17 additional 32-bit libraries hidden in two APKs: `ConnectionSecurityService.apk` and `SSGTelemetryService.apk`.
 
-After producing a candidate vendor tree or image root, run:
+The readiness validator consumes this report. While 32-bit payload remains, routine CI reports `PASS_STATIC_BASELINE_WITH_ABI_BLOCKERS`: structural checks passed, but the vendor is not 64-bit-ready. The Android 17 workflow's manual `require_64_bit_only` input makes unresolved ABI blockers fail the job.
+
+Run the final-image check locally with:
 
 ```sh
-python3 tools/audit-elf-abis.py --require-64-bit-only artifacts/vendor-abi-final.json
+python3 tools/audit-elf-abis.py artifacts/vendor-abi-final.json
+python3 tools/validate-android17-vendor.py artifacts/android17-readiness.json \
+  --audit-report artifacts/vendor-audit.json \
+  --abi-report artifacts/vendor-abi-final.json \
+  --require-64-bit-only
 ```
 
-That strict mode returns a failure unless all scanned Android userland ELF files are AArch64. The routine CI run intentionally remains diagnostic against the untouched baseline, so it can inventory blockers without pretending the current vendor tree is already converted.
+Strict mode fails unless all scanned Android userland ELF files are AArch64 and no 32-bit init-service targets remain. The routine CI run remains diagnostic against the untouched baseline so it can inventory blockers without pretending the vendor has already been converted.
 
 ## Completion criteria
 
