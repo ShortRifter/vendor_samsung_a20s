@@ -8,7 +8,7 @@ The source vendor is the matched Android 11 SM-A207M A207MUBS4CWF1 payload. We k
 
 | Component | Runtime ABI | Decision |
 |---|---|---|
-| Audio HAL service | AArch64 | Build a Samsung-aware AArch64 service with `android_hardware_audio.run_64bit=true`; it must retain `ISehDevicesFactory` registration and load the A207M 64-bit Samsung audio extension. A generic AOSP service is rejected by the assembler. |
+| Audio HAL service | AArch64 | Build the standard AOSP HIDL service with `android_hardware_audio.run_64bit=true`; it loads the A20s 64-bit Qualcomm `audio.primary.msm8953.so`. The unused Samsung-only `ISehDevicesFactory` declaration is removed from the staged GSI vendor manifest. |
 | CAS 1.2 service | AArch64 | Build the product-specific `android.hardware.cas@1.2-service_64` target and its matching init/VINTF files. |
 | Camera provider and camera HAL | ARM32 | Preserve the complete A207M camera provider, `camera.msm8953.so`, sensor/ISP/EEPROM modules, chromatix and actuator payload. |
 | Widevine DRM service/engine | ARM32 | Preserve the A207M DRM service and 32-bit engine; its exact Samsung provisioning partner is device-specific. |
@@ -23,7 +23,9 @@ The baseline audit finds 1,346 ARM32 ELF objects: 1,329 standalone and 17 embedd
 
 ### Audio HAL compatibility gate
 
-The original A207M `android.hardware.audio.service` is ARM32, so it cannot simply be retained as the Android 17 AArch64 process. The Android 17 product must provide a 64-bit Samsung-aware replacement. It must register both the standard Android audio factory and Samsung `vendor.samsung.hardware.audio@1.0::ISehDevicesFactory/default`; the vendor VINTF declaration and 64-bit implementation libraries remain part of the same stack. The assembler now rejects a generic service binary that lacks the Samsung interface markers or if either 64-bit Samsung audio library is absent. This is an intentional fail-closed check: it prevents producing an image that silently drops the Samsung audio extension. It does not manufacture the proprietary Samsung-aware service binary; that binary must come from a compatible Samsung-enabled source build.
+The stock A207M audio service executable is ARM32, so it cannot be reused as the Android 17 AArch64 process. The product build supplies the standard AOSP HIDL audio service as AArch64, with `android_hardware_audio.run_64bit=true`. The Qualcomm primary HAL is already available as `lib64/hw/audio.primary.msm8953.so`; the assembler verifies that it is ELF64/AArch64 before constructing the image.
+
+Samsung's `vendor.samsung.hardware.audio@1.0::ISehDevicesFactory/default` is a separate Samsung extension, not the Qualcomm primary audio HAL. A generic AOSP GSI does not provide Samsung's proprietary framework clients, so the assembler removes this unused Samsung-only declaration from the staged device manifest rather than advertising a service that the generic audio process does not register. The original vendor source tree remains unchanged. The Samsung extension blobs remain preserved on disk but are not advertised as an active HAL.
 
 ## Required Android 17 system runtime
 
