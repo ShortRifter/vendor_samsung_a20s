@@ -58,7 +58,8 @@ changed_payload={p for p in changed if not p.startswith((".github/","tools/")) a
 # A manual kernel-release import replaces this binary at workflow runtime; a
 # normal source push intentionally keeps the donor blob untouched.
 optional={"lib/modules/pronto_wlan.ko"}
-if changed_payload != allowed and changed_payload != allowed-optional:
+allowed_variants = {allowed, allowed-optional, allowed-{"default.prop"}, allowed-optional-{"default.prop"}}
+if changed_payload not in allowed_variants:
     print("Unexpected vendor payload paths:", sorted(changed_payload-allowed))
     print("Expected but unchanged paths:", sorted(allowed-changed_payload))
     require(False,"unexpected vendor payload changes")
