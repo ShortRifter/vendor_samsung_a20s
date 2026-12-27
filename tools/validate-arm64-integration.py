@@ -65,6 +65,8 @@ def main():
 
     builder = (ROOT / "tools/build-android17-vendor.py").read_text()
     for token in ("verify_arm64_executable", "machine == 183",
+                  "verify_samsung_audio_extension", "ISehDevicesFactory",
+                  "vendor.samsung.hardware.audio@1.0-impl.so",
                   "reconstruct-vendor.py", "whole_vendor_arm64_only"):
         require(token in builder, "Vendor assembler is missing safety check: " + token)
 
