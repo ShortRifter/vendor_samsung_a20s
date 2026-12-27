@@ -51,6 +51,18 @@ def verify_arm64_executable(path, label):
     require(machine == 183, label + " is not AArch64 (e_machine=" + str(machine) + "): " + str(path))
 
 
+def verify_arm64_shared_object(path, label):
+    require(path.is_file(), label + " is missing: " + str(path))
+    with path.open("rb") as stream:
+        header = stream.read(20)
+    require(len(header) >= 20 and header[:4] == b"\\x7fELF",
+            label + " is not an ELF object: " + str(path))
+    require(header[4] == 2, label + " is not ELF64: " + str(path))
+    require(header[5] == 1, label + " is not little-endian: " + str(path))
+    machine = int.from_bytes(header[18:20], "little")
+    require(machine == 183, label + " is not AArch64 (e_machine=" + str(machine) + "): " + str(path))
+
+
 def verify_init_rc(path, service_name, service_path):
     require(path.is_file(), "Missing init service file: " + str(path))
     lines = [line.strip() for line in path.read_text(errors="replace").splitlines()]
@@ -147,6 +159,9 @@ def apply_service_replacements(stage, product_out, manifest):
             "elf_class": 64,
             "elf_machine": "AArch64"
         })
+
+    primary_hal = stage / "lib64" / "hw" / "audio.primary.msm8953.so"
+    verify_arm64_shared_object(primary_hal, "A20s Qualcomm 64-bit primary audio HAL")
 
     # The Samsung ISehDevicesFactory extension is not part of the AOSP GSI
     # audio path. The Android 17 service is the standard HIDL factory and loads
