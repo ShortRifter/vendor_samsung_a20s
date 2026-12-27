@@ -42,8 +42,9 @@ Run:
 ```sh
 python3 tools/validate-dual-abi-properties.py
 python3 tools/audit-elf-abis.py artifacts/vendor-abi-audit.json
+python3 tools/audit-vendor-linker-deps.py artifacts/vendor-linker-deps.json
 ```
 
-The first command validates the vendor's ABI properties and dual-runtime defaults. The second inventories actual ELF payloads; it is diagnostic and does not claim every runtime dependency resolves.
+The first command validates the vendor's ABI properties and dual-runtime defaults. The ELF ABI audit inventories actual binary classes. The linker-dependency audit compares each ELF object's `DT_NEEDED` names against same-ABI and opposite-ABI libraries present in this vendor tree. Dependencies absent from vendor may still be supplied by `/system`, an APEX or the target GSI; the report is diagnostic, not a definitive missing-library list. The GitHub Actions workflow uploads `vendor-linker-dependency-audit` for inspection.
 
 **Status: dual-ABI properties/defaults restored and statically validated; no rebuilt vendor image or device boot test has been performed.**
