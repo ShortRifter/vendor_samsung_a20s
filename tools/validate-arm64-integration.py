@@ -64,7 +64,7 @@ def main():
             "Vendor reconstructor must accept a staged source tree")
 
     builder = (ROOT / "tools/build-android17-vendor.py").read_text()
-    for token in ("verify_arm64_executable", "machine == 183",
+    for token in ("verify_arm64_executable", "verify_arm64_shared_object", "machine == 183",
                   "vendor.samsung.hardware.audio", "audio.primary.msm8953.so",
                   "reconstruct-vendor.py", "whole_vendor_arm64_only"):
         require(token in builder, "Vendor assembler is missing audio/runtime safety check: " + token)
@@ -72,7 +72,8 @@ def main():
     require("vendor.samsung.hardware.audio" in source_manifest,
             "Source vendor should retain its stock Samsung audio declaration before staging")
 
-    require("vendor.samsung.hardware.audio" not in builder.split("def apply_service_replacements", 1)[1],
+    require('hal.findtext("name") == "vendor.samsung.hardware.audio"' in builder
+            and "root.remove(hal)" in builder,
             "Assembler must strip the unused Samsung audio extension from the staged manifest")
     documentation = (ROOT / "android17/README.md").read_text()
     for unresolved in ("Camera", "camera.msm8953.so", "Widevine DRM", "OMX/Codec2", "SSG/QMI", "1,346 ARM32"):
