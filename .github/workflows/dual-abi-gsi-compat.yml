@@ -1,0 +1,21 @@
+name: Dual-ABI GSI compatibility
+
+on:
+  push:
+    branches:
+      - main
+      - gsi-dual-abi-compat
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-dual-abi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout vendor tree
+        uses: actions/checkout@v4
+      - name: Validate ABI properties and runtime defaults
+        run: python3 tools/validate-dual-abi-properties.py
