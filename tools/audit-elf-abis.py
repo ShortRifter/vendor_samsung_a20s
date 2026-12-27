@@ -91,6 +91,43 @@ def readelf_details(path):
     }
 
 
+def vendor_library_names(root=ROOT):
+    """Index vendor/ODM shared-library basenames separately for each ELF ABI."""
+    result = {}
+    for elf_class, relative_dirs in (
+        (32, ("lib", "odm/lib")),
+        (64, ("lib64", "odm/lib64")),
+    ):
+        names = set()
+        for relative in relative_dirs:
+            directory = root / relative
+            if directory.exists():
+                names.update(
+                    path.name for path in directory.rglob("*")
+                    if path.is_file() or path.is_symlink()
+                )
+        result[elf_class] = names
+    return result
+
+
+def classify_service_dependencies(service, needed, names_by_abi):
+    """Compare DT_NEEDED against the vendor library directories for that ELF class."""
+    elf_class = service["class"]
+    library_dir = "lib" if elf_class == 32 else "lib64"
+    available = names_by_abi.get(elf_class, set())
+    service["library_search_dir"] = library_dir
+    service["needed_present_in_vendor"] = [
+        name for name in needed if name in available
+    ]
+    service["needed_not_in_vendor"] = [
+        name for name in needed if name not in available
+    ]
+    service["dependency_note"] = (
+        "A dependency absent from this vendor ABI directory may still be supplied "
+        "by the matching system or VNDK namespace; this is not a global unresolved-symbol verdict."
+    )
+
+
 def vendor_path(path):
     if path.startswith("/system/vendor/"):
         path = path[len("/system"):]
@@ -146,6 +183,7 @@ def main():
                             embedded_other_elf.append(record)
 
     service_elf32 = []
+    service_elf64 = []
     missing_services = []
     rc_files = []
     for root_name in ("app", "bin", "etc", "framework", "lib", "lib64", "odm"):
@@ -181,29 +219,24 @@ def main():
                         "path": tokens[2],
                     })
                 continue
-            if info["class"] == 32:
-                service_elf32.append({
-                    "rc": str(rc.relative_to(ROOT)),
-                    "line": line_number,
-                    "service": tokens[1],
-                    "path": tokens[2],
-                    **info,
-                })
+            service = {
+                "rc": str(rc.relative_to(ROOT)),
+                "line": line_number,
+                "service": tokens[1],
+                "path": tokens[2],
+                **info,
+            }
+            if info["class"] == 32 and info["machine"] == 40:
+                service_elf32.append(service)
+            elif info["class"] == 64 and info["machine"] == 183:
+                service_elf64.append(service)
 
-    lib64_root = ROOT / "lib64"
-    lib64_names = {
-        path.name for path in lib64_root.rglob("*")
-        if path.is_file() or path.is_symlink()
-    } if lib64_root.exists() else set()
-    for service in service_elf32:
+    library_names = vendor_library_names()
+    for service in service_elf32 + service_elf64:
         details = readelf_details(vendor_path(service["path"]))
         service.update(details)
-        service["needed_present_in_vendor_lib64"] = [
-            name for name in details["needed"] if name in lib64_names
-        ]
-        service["needed_missing_from_vendor_lib64"] = [
-            name for name in details["needed"] if name not in lib64_names
-        ]
+        classify_service_dependencies(service, details["needed"], library_names)
+    lib64_names = library_names[64]
 
     elf32_libs_without_64bit_basename = [
         item for item in elf32
@@ -228,6 +261,7 @@ def main():
             "non_aarch64_total_including_archives": total_non_aarch64,
             "init_rc_files": len(set(rc_files)),
             "init_services_with_elf32_executable": len(service_elf32),
+            "init_services_with_elf64_executable": len(service_elf64),
             "elf32_libs_without_same_basename_in_lib64": len(elf32_libs_without_64bit_basename),
             "missing_absolute_vendor_service_executables": len(missing_services),
         },
@@ -239,6 +273,7 @@ def main():
         "embedded_other_elf_files": embedded_other_elf,
         "elf32_libs_without_same_basename_in_lib64": elf32_libs_without_64bit_basename,
         "init_services_with_elf32_executable": service_elf32,
+        "init_services_with_elf64_executable": service_elf64,
         "missing_absolute_vendor_service_executables": missing_services,
     }
 
@@ -251,6 +286,10 @@ def main():
     if service_elf32:
         print("32-bit init service executables:")
         for item in service_elf32:
+            print(f"  {item['rc']}:{item['line']} {item['service']} -> {item['path']}")
+    if service_elf64:
+        print("64-bit init service executables:")
+        for item in service_elf64:
             print(f"  {item['rc']}:{item['line']} {item['service']} -> {item['path']}")
     if missing_services:
         print("Missing absolute vendor service executables:")
