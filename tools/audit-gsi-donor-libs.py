@@ -130,7 +130,7 @@ def main():
         for lib, items in index_donor(name, root).items():
             donor_index[lib].extend(items)
 
-    vendor_index = index_donor("a20s-vendor", args.vendor.resolve())
+    vendor_root = args.vendor.resolve()\n    vendor_index = index_donor("a20s-vendor", vendor_root)
     rows = []
     stage_root = pathlib.Path("staging/donor-libs")
     for name in sorted(req):
@@ -139,7 +139,7 @@ def main():
         row = {"needed": name, "already_in_vendor": bool(vendor),
                "vendor_copies": [], "donor_candidates": []}
         for label, path, info in vendor:
-            row["vendor_copies"].append({"path": str(path.relative_to(args.vendor)),
+            row["vendor_copies"].append({"path": str(path.relative_to(vendor_root)),
                                          **info, "sha256": sha256(path)})
         for label, path, info in donors:
             dyn = dynamic(path)
