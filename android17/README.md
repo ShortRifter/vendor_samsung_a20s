@@ -47,8 +47,10 @@ The vendor build properties now accurately advertise `arm64-v8a` plus `armeabi-v
 1. Use the Android 17 source tree matching the intended GSI release and the SM-A207M product/device configuration.
 2. Apply [patches/hardware_interfaces_cas_arm64.patch](patches/hardware_interfaces_cas_arm64.patch) to `hardware/interfaces`. Check the patch context against the exact CAS module revision.
 3. Include [a20s-android17.mk](a20s-android17.mk) from the A20s product `device.mk`.
+   This enables the upstream `android_hardware_audio.run_64bit` Soong switch used by `hardware/interfaces/audio/common/all-versions/default/service/Android.bp` to compile `android.hardware.audio.service` as 64-bit. The implementation source is AOSP `hardware/interfaces/audio/common/all-versions/default/service/service.cpp`; no Samsung proprietary service source is needed for the generic GSI audio path.
 4. Include [a20s-android17-boardconfig.mk](a20s-android17-boardconfig.mk) from the A20s `BoardConfig.mk`.
 5. Build the product and confirm the following exist under `PRODUCT_OUT`:
+   From the Android source-tree root, after `lunch` has selected the A20s product, build the audio service explicitly with `m android.hardware.audio.service`. Build the full product afterward so the same target is staged into `PRODUCT_OUT/vendor/bin/hw/`. The module is compiled from the AOSP source; this repository does not carry or substitute a prebuilt service binary.
    - `vendor/bin/hw/android.hardware.audio.service`
    - `vendor/etc/init/android.hardware.audio.service.rc`
    - `vendor/bin/hw/android.hardware.cas@1.2-service_64`
