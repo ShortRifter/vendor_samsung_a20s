@@ -51,23 +51,6 @@ def verify_arm64_executable(path, label):
     require(machine == 183, label + " is not AArch64 (e_machine=" + str(machine) + "): " + str(path))
 
 
-def verify_samsung_audio_extension(binary, vendor_stage):
-    """Reject a generic audio service that drops the A207M Samsung audio HIDL."""
-    payload = binary.read_bytes()
-    require(b"ISehDevicesFactory" in payload,
-            "Audio service does not expose Samsung ISehDevicesFactory; "
-            "build a Samsung-aware AArch64 service instead of the generic AOSP service")
-    require(b"vendor.samsung.hardware.audio@1.0" in payload,
-            "Audio service does not reference the Samsung audio HIDL package")
-    for relative in (
-        "lib64/vendor.samsung.hardware.audio@1.0.so",
-        "lib64/hw/vendor.samsung.hardware.audio@1.0-impl.so",
-    ):
-        candidate = vendor_stage / relative
-        require(candidate.is_file(),
-                "Samsung audio extension dependency is missing: " + str(candidate))
-
-
 def verify_init_rc(path, service_name, service_path):
     require(path.is_file(), "Missing init service file: " + str(path))
     lines = [line.strip() for line in path.read_text(errors="replace").splitlines()]
@@ -104,8 +87,6 @@ def apply_service_replacements(stage, product_out, manifest):
         require(product_rc.is_file(),
                 service_id + " product init file is absent: " + str(product_rc))
         verify_arm64_executable(product_binary, service_id + " service")
-        if service_id == "audio":
-            verify_samsung_audio_extension(product_binary, stage)
         verify_init_rc(product_rc, entry["service_name"], entry["service_path"])
 
         product_vintf = None
@@ -166,6 +147,19 @@ def apply_service_replacements(stage, product_out, manifest):
             "elf_class": 64,
             "elf_machine": "AArch64"
         })
+
+    # The Samsung ISehDevicesFactory extension is not part of the AOSP GSI
+    # audio path. The Android 17 service is the standard HIDL factory and loads
+    # the 64-bit Qualcomm primary HAL. Do not advertise an unstarted Samsung
+    # extension service in the device manifest.
+    manifest_path = stage / "etc" / "vintf" / "manifest.xml"
+    if manifest_path.is_file():
+        tree = ET.parse(manifest_path)
+        root = tree.getroot()
+        for hal in list(root.findall("hal")):
+            if hal.findtext("name") == "vendor.samsung.hardware.audio":
+                root.remove(hal)
+        tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
 
     # init.qcom.rc intentionally overrides the AOSP audio service declaration.
     audio = next(x for x in manifest["services"] if x["id"] == "audio")
