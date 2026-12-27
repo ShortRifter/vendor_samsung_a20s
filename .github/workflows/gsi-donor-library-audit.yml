@@ -1,0 +1,83 @@
+name: GSI donor library compatibility audit
+
+on:
+  pull_request:
+    paths:
+      - 'tools/audit-gsi-donor-libs.py'
+      - '.github/workflows/gsi-donor-library-audit.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/audit-gsi-donor-libs.py'
+      - '.github/workflows/gsi-donor-library-audit.yml'
+  workflow_dispatch:
+    inputs:
+      requirements_url:
+        description: Direct URL to the GSI -> Vendor missing-dependency report (JSON or text)
+        required: true
+        type: string
+      stage_candidates:
+        description: Stage allowlisted generic Qualcomm candidates for manual review (never installs to vendor)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate audit tool
+        run: |
+          python3 -m py_compile tools/audit-gsi-donor-libs.py
+          python3 tools/audit-gsi-donor-libs.py --help
+      - name: Fetch donor inventories
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git clone --depth 1 --branch 12.1-64 https://github.com/ifoodplayer/proprietary_vendor_samsung_a02q.git /tmp/a02q
+          git clone --depth 1 --branch 16.2 https://github.com/TrashProvider/proprietary_vendor_samsung_a11q.git /tmp/a11q
+          git clone --depth 1 --branch 15 https://github.com/aepranata/vendor_xiaomi_rosy.git /tmp/rosy
+      - name: Download dependency report
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          REPORT_URL: ${{ inputs.requirements_url }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request
+          url = os.environ["REPORT_URL"]
+          if not url.startswith(("https://",)):
+              raise SystemExit("requirements_url must use HTTPS")
+          request = urllib.request.Request(url, headers={"User-Agent": "A20s-GSI-donor-audit"})
+          with urllib.request.urlopen(request, timeout=60) as response:
+              data = response.read(25 * 1024 * 1024 + 1)
+          if len(data) > 25 * 1024 * 1024:
+              raise SystemExit("dependency report exceeds 25 MiB")
+          open("/tmp/gsi-missing-report.json", "wb").write(data)
+          PY
+      - name: Compare GSI requirements with A20s and donor libraries
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          args=(
+            --requirements /tmp/gsi-missing-report.json
+            --vendor .
+            --donor a02q=/tmp/a02q
+            --donor a11q=/tmp/a11q
+            --donor rosy=/tmp/rosy
+            --output artifacts/gsi-donor-compat.json
+          )
+          if [[ "${{ inputs.stage_candidates }}" == "true" ]]; then
+            args+=(--stage)
+          fi
+          python3 tools/audit-gsi-donor-libs.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: a20s-gsi-donor-compatibility
+          path: |
+            artifacts/
+            staging/donor-libs/
+          if-no-files-found: warn
