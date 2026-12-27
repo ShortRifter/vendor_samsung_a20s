@@ -58,7 +58,10 @@ changed_payload={p for p in changed if not p.startswith((".github/","tools/")) a
 # A manual kernel-release import replaces this binary at workflow runtime; a
 # normal source push intentionally keeps the donor blob untouched.
 optional={"lib/modules/pronto_wlan.ko"}
-require(changed_payload==allowed or changed_payload==allowed-optional,"unexpected vendor payload changes")
+if changed_payload != allowed and changed_payload != allowed-optional:
+    print("Unexpected vendor payload paths:", sorted(changed_payload-allowed))
+    print("Expected but unchanged paths:", sorted(allowed-changed_payload))
+    require(False,"unexpected vendor payload changes")
 p="bin/boringssl_self_test32"
 require(not (ROOT/p).exists(),"32-bit BoringSSL test must be removed from the 64-bit-only vendor")
 p="bin/boringssl_self_test64"
