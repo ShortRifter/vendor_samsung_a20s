@@ -55,7 +55,7 @@ def verify_arm64_shared_object(path, label):
     require(path.is_file(), label + " is missing: " + str(path))
     with path.open("rb") as stream:
         header = stream.read(20)
-    require(len(header) >= 20 and header[:4] == b"\\x7fELF",
+    require(len(header) >= 20 and header[:4] == b"\x7fELF",
             label + " is not an ELF object: " + str(path))
     require(header[4] == 2, label + " is not ELF64: " + str(path))
     require(header[5] == 1, label + " is not little-endian: " + str(path))
