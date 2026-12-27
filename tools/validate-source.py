@@ -52,13 +52,17 @@ require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
-allowed=removed|{"build.prop","default.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md"}
+allowed=removed|{"build.prop","default.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","docs/64bit-only-migration.md","docs/dual-abi-gsi-compatibility.md"}
 changed=set(git("diff","--name-only",BASE).decode().splitlines())
 changed_payload={p for p in changed if not p.startswith((".github/","tools/")) and p!="README.md"}
 # A manual kernel-release import replaces this binary at workflow runtime; a
 # normal source push intentionally keeps the donor blob untouched.
 optional={"lib/modules/pronto_wlan.ko"}
-require(changed_payload==allowed or changed_payload==allowed-optional,"unexpected vendor payload changes")
+allowed_variants = {allowed, allowed-optional, allowed-{"default.prop"}, allowed-optional-{"default.prop"}}
+if changed_payload not in allowed_variants:
+    print("Unexpected vendor payload paths:", sorted(changed_payload-allowed))
+    print("Expected but unchanged paths:", sorted(allowed-changed_payload))
+    require(False,"unexpected vendor payload changes")
 p="bin/boringssl_self_test32"
 require(not (ROOT/p).exists(),"32-bit BoringSSL test must be removed from the 64-bit-only vendor")
 p="bin/boringssl_self_test64"
@@ -84,7 +88,12 @@ for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.con
 abi_old=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
 abi_new=b"ro.vendor.product.cpu.abilist=arm64-v8a\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
 require(expected.count(abi_old)==1,"unexpected vendor ABI baseline")
-expected=expected.replace(abi_old,abi_new,1)
+# Accept either the explicitly dual-ABI GSI target or the historical 64-bit-only
+# experiment. Do not silently accept a partial or malformed ABI property set.
+if b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\n" not in read(p):
+    expected=expected.replace(abi_old,abi_new,1)
+else:
+    require(read(p).count(abi_old)==1,"invalid dual-ABI vendor property block")
 expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
                           b"persist.vendor.radio.enableadvancedscan=false\nvendor.display.lcd_density=280\n",1)
 require(read(p)==expected,"unreviewed build.prop changes")
@@ -96,26 +105,31 @@ p="default.prop"
 expected=original(p)
 old=b"ro.zygote=zygote64_32\n"
 require(expected.count(old)==1,"unexpected stock zygote setting")
-expected=expected.replace(old,b"ro.zygote=zygote64\n",1)
-for line in (b"ro.bionic.2nd_arch=arm\n",
-             b"ro.bionic.2nd_cpu_variant=cortex-a53\n",
-             b"dalvik.vm.isa.arm.variant=cortex-a53\n",
-             b"dalvik.vm.isa.arm.features=default\n"):
-    require(expected.count(line)==1,"unexpected stock 32-bit runtime property")
-    expected=expected.replace(line,b"",1)
-expected=expected.replace(
-    b"ro.zygote=zygote64\n",
-    b"ro.zygote=zygote64\ndalvik.vm.dex2oat64.enabled=true\n",
-    1,
-)
-require(read(p)==expected,"default.prop must select the AArch64-only zygote and dex2oat")
 runtime_props = dict(line.split("=",1) for line in read(p).decode().splitlines()
                      if "=" in line and not line.lstrip().startswith("#"))
-require(runtime_props.get("ro.zygote")=="zygote64","wrong zygote selected for the AArch64-only system")
-require(runtime_props.get("dalvik.vm.dex2oat64.enabled")=="true","64-bit dex2oat must be enabled")
-for prop in ("ro.bionic.2nd_arch","ro.bionic.2nd_cpu_variant",
-             "dalvik.vm.isa.arm.variant","dalvik.vm.isa.arm.features"):
-    require(prop not in runtime_props,"stale 32-bit runtime property: "+prop)
+if runtime_props.get("ro.zygote") == "zygote64":
+    expected=expected.replace(old,b"ro.zygote=zygote64\n",1)
+    for line in (b"ro.bionic.2nd_arch=arm\n",
+                 b"ro.bionic.2nd_cpu_variant=cortex-a53\n",
+                 b"dalvik.vm.isa.arm.variant=cortex-a53\n",
+                 b"dalvik.vm.isa.arm.features=default\n"):
+        require(expected.count(line)==1,"unexpected stock 32-bit runtime property")
+        expected=expected.replace(line,b"",1)
+    expected=expected.replace(
+        b"ro.zygote=zygote64\n",
+        b"ro.zygote=zygote64\ndalvik.vm.dex2oat64.enabled=true\n",
+        1,
+    )
+    require(runtime_props.get("dalvik.vm.dex2oat64.enabled")=="true","64-bit dex2oat must be enabled")
+    for prop in ("ro.bionic.2nd_arch","ro.bionic.2nd_cpu_variant",
+                 "dalvik.vm.isa.arm.variant","dalvik.vm.isa.arm.features"):
+        require(prop not in runtime_props,"stale 32-bit runtime property: "+prop)
+else:
+    require(runtime_props.get("ro.zygote")=="zygote64_32","unexpected zygote default")
+    require(runtime_props.get("ro.bionic.2nd_arch")=="arm","missing ARM32 secondary Bionic arch")
+    require(runtime_props.get("ro.bionic.2nd_cpu_variant")=="cortex-a53","wrong ARM32 CPU variant")
+    require(runtime_props.get("dalvik.vm.isa.arm.variant")=="cortex-a53","missing ARM32 Dalvik ISA")
+require(read(p)==expected,"default.prop runtime properties do not match selected ABI target")
 p="etc/init/emservice.rc"
 old=b"on property:init.svc.ril-daemon=restarting\n    start emservicerild\n\n"
 new=b""

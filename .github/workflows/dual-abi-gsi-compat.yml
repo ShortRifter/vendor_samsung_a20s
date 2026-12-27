@@ -1,0 +1,30 @@
+name: Dual-ABI GSI compatibility
+
+on:
+  push:
+    branches:
+      - main
+      - gsi-dual-abi-compat
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-dual-abi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout vendor tree
+        uses: actions/checkout@v4
+      - name: Validate ABI properties and runtime defaults
+        run: python3 tools/validate-dual-abi-properties.py
+      - name: Inventory same-ABI vendor linker dependencies
+        run: python3 tools/audit-vendor-linker-deps.py artifacts/vendor-linker-deps.json
+      - name: Upload vendor dependency inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vendor-linker-dependency-audit
+          path: artifacts/vendor-linker-deps.json
+          if-no-files-found: ignore
