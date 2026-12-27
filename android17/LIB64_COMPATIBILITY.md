@@ -48,3 +48,20 @@ The initial name-based rules intentionally over-classify ambiguous Qualcomm
 and vendor libraries into review queues. Refine rules only with evidence from
 the actual ELF metadata and consumers. The tool requires Python 3; GNU
 `readelf` is strongly recommended for dependency and symbol-version details.
+
+## Target/donor comparison
+
+Extract each donor's `vendor/lib64` tree separately and run:
+
+```bash
+python3 tools/compare-lib64-donor.py \
+    --target lib64 \
+    --donor /path/to/donor/vendor/lib64 \
+    --output artifacts/a20s-vs-donor-lib64.json
+```
+
+The comparison matches donor objects by ELF SONAME and reports exact hashes,
+missing SONAMEs and same-SONAME/different-content cases. It deliberately
+does not approve imports. The generic Qualcomm candidate queue is limited
+to common-looking library names; all other non-platform, non-obviously
+hardware-specific objects remain in manual review.
