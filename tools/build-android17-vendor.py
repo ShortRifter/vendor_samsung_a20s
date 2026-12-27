@@ -51,6 +51,23 @@ def verify_arm64_executable(path, label):
     require(machine == 183, label + " is not AArch64 (e_machine=" + str(machine) + "): " + str(path))
 
 
+def verify_samsung_audio_extension(binary, vendor_stage):
+    """Reject a generic audio service that drops the A207M Samsung audio HIDL."""
+    payload = binary.read_bytes()
+    require(b"ISehDevicesFactory" in payload,
+            "Audio service does not expose Samsung ISehDevicesFactory; "
+            "build a Samsung-aware AArch64 service instead of the generic AOSP service")
+    require(b"vendor.samsung.hardware.audio@1.0" in payload,
+            "Audio service does not reference the Samsung audio HIDL package")
+    for relative in (
+        "lib64/vendor.samsung.hardware.audio@1.0.so",
+        "lib64/hw/vendor.samsung.hardware.audio@1.0-impl.so",
+    ):
+        candidate = vendor_stage / relative
+        require(candidate.is_file(),
+                "Samsung audio extension dependency is missing: " + str(candidate))
+
+
 def verify_init_rc(path, service_name, service_path):
     require(path.is_file(), "Missing init service file: " + str(path))
     lines = [line.strip() for line in path.read_text(errors="replace").splitlines()]
@@ -87,6 +104,8 @@ def apply_service_replacements(stage, product_out, manifest):
         require(product_rc.is_file(),
                 service_id + " product init file is absent: " + str(product_rc))
         verify_arm64_executable(product_binary, service_id + " service")
+        if service_id == "audio":
+            verify_samsung_audio_extension(product_binary, stage)
         verify_init_rc(product_rc, entry["service_name"], entry["service_path"])
 
         product_vintf = None
