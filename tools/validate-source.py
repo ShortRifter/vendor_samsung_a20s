@@ -99,6 +99,9 @@ for line in ["ro.config.media_sound=Media_preview_Touch_the_light.ogg\n","ro.con
     b=line.encode()
     require(expected.count(b)==1,"unexpected stock legacy property: "+line)
     expected=expected.replace(b,b"",1)
+audio_hal_selector=b"ro.board.platform=msm8953\nro.hardware.audio.primary=msm8953\n"
+require(expected.count(audio_hal_selector.splitlines()[0]+b"\n")==1,"unexpected MSM8953 board property")
+expected=expected.replace(audio_hal_selector.splitlines()[0]+b"\n",audio_hal_selector,1)
 abi_hybrid=b"ro.vendor.product.cpu.abilist=arm64-v8a,armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist32=armeabi-v7a,armeabi\nro.vendor.product.cpu.abilist64=arm64-v8a\n"
 require(expected.count(abi_hybrid)==1,"unexpected vendor ABI baseline")
 expected=expected.replace(b"persist.vendor.radio.enableadvancedscan=false\n",
