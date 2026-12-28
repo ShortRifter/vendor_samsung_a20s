@@ -41,12 +41,28 @@ assert "(allow vendor_modprobe vendor_toolbox_exec_30_0 (file (read getattr map 
 block = INIT.split(COMMAND, 1)[1].splitlines()[0]
 requested = block.split()
 assert requested, "empty audio module list"
-dep_names = set(re.findall(r"(?:^|/)((?:audio_[A-Za-z0-9_]+)\.ko):", DEP, re.M))
+dep_names = set(re.findall(r"(?:^|/)(audio_[A-Za-z0-9_]+)\.ko:", DEP, re.M))
 packaged = {Path(name).stem for name in LOAD if name.startswith("audio_") and name.endswith(".ko")}
 for name in requested:
     assert name.startswith("audio_"), f"unexpected non-audio module in audio load list: {name}"
     assert name in packaged, f"{name}.ko is not listed in modules.load"
     assert name in dep_names, f"{name}.ko has no modules.dep entry"
-    assert (MODULE_DIR / f"{name}.ko").is_file(), f"{name}.ko is missing from lib/modules"
+    module_path = MODULE_DIR / f"{name}.ko"
+    assert module_path.is_file(), f"{name}.ko is missing from lib/modules"
 
-print(f"Verified SELinux-executable modprobe path, late-fs loading and {len(requested)} audio modules.")
+# All packaged audio modules must be AArch64 and built for the exact kernel
+# release/configuration; otherwise modprobe can reject them with -ENOEXEC
+# or symbol-version errors even though the module index looks complete.
+expected_vermagic = (
+    b"vermagic=4.9.227-perf-22853213 SMP preempt "
+    b"mod_unload modversions aarch64\\0"
+)
+for filename in LOAD:
+    if not (filename.startswith("audio_") and filename.endswith(".ko")):
+        continue
+    blob = (MODULE_DIR / filename).read_bytes()
+    assert blob[:6] == b"\\x7fELF\\x02\\x01", f"{filename} is not a 64-bit little-endian ELF"
+    assert int.from_bytes(blob[18:20], "little") == 183, f"{filename} is not AArch64"
+    assert expected_vermagic in blob, f"{filename} vermagic does not match the A20s kernel"
+
+print(f"Verified SELinux-executable modprobe path, late-fs loading, {len(requested)} init modules and AArch64 kernel ABI.")
