@@ -185,7 +185,18 @@ expected=expected.replace(stale_thermal_time,b"# thermal-engine and time_daemon 
 old=b"import /vendor/etc/init/hw/init.${ro.product.device}.rc\nimport /vendor/etc/init/hw/init.${ro.product.name}.rc\n"
 new=b"# GSI product identity is not the vendor hardware identity.\n# The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;\n# neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.\n"
 require(expected.count(old)==1,"unexpected product imports")
-require(read(p)==expected.replace(old,new,1),"unexpected target init changes")
+expected=expected.replace(old,new,1)
+audio_block=b"""# Load Qualcomm audio drivers at late-fs: mount_all in the fs action
+# has mounted /vendor by this point, while audio services have not started.
+on late-fs
+    wait /vendor/lib/modules/audio_apr.ko 5
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules audio_apr audio_adsp_loader audio_q6_notifier audio_q6 audio_usf audio_native audio_pinctrl_wcd audio_swr audio_platform audio_swr_ctrl audio_hdmi audio_wcd9xxx audio_wcd_core audio_wsa881x_analog audio_wsa881x audio_AW87329 audio_mbhc audio_stub audio_digital_cdc audio_analog_cdc audio_wcd_cpe audio_cpe_lsm audio_wcd9335 audio_machine_sdm450 audio_machine_ext_sdm450
+
+"""
+post_fs=b"on post-fs\\n"
+require(expected.count(post_fs)==1,"unexpected post-fs trigger")
+expected=expected.replace(post_fs,audio_block+post_fs,1)
+require(read(p)==expected,"unexpected target init changes")
 for line in read(p).decode().splitlines():
     if "modprobe -a -d /vendor/lib/modules " in line and not line.lstrip().startswith("#"):
         for module in line.split("modprobe -a -d /vendor/lib/modules ",1)[1].split():
