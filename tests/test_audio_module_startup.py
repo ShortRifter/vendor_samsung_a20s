@@ -11,7 +11,17 @@ LOAD = (ROOT / "lib/modules/modules.load").read_text().splitlines()
 FILE_CONTEXTS = (ROOT / "etc/selinux/vendor_file_contexts").read_text()
 SEPOLICY = (ROOT / "etc/selinux/vendor_sepolicy.cil").read_text()
 MODULE_DIR = ROOT / "lib/modules"
+BUILD_PROP = (ROOT / "build.prop").read_text()
 TOOLBOX = (ROOT / "bin/toolbox").read_bytes()
+
+# GSI product properties can mask the board variant; force the real Qualcomm HAL.
+assert "ro.hardware.audio.primary=msm8953" in BUILD_PROP.splitlines(), (
+    "Audio HAL selection must target audio.primary.msm8953.so explicitly"
+)
+for abi in ("lib", "lib64"):
+    assert (ROOT / abi / "hw/audio.primary.msm8953.so").is_file(), (
+        f"missing {abi} MSM8953 primary audio HAL"
+    )
 
 COMMAND = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules"
 assert INIT.count(COMMAND) == 1, "expected exactly one Qualcomm audio modprobe command"
