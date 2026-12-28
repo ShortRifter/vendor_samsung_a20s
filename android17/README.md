@@ -23,7 +23,7 @@ The baseline audit finds 1,346 ARM32 ELF objects: 1,329 standalone and 17 embedd
 
 ### Audio kernel-module startup ordering
 
-The Qualcomm audio codec/DSP module load is triggered from `on post-fs`, after `mount_all` has made `/vendor` available. The previous `early-init` placement ran before the vendor partition existed, so `/vendor/bin/modprobe` and `/vendor/lib/modules` could not be relied on at that stage. The init action now waits for `audio_apr.ko` and then loads the A20s audio module set through the packaged `modules.dep` graph. `tests/test_audio_module_startup.py` guards this ordering and checks that every requested module is packaged.
+The Qualcomm audio codec/DSP module load is triggered from `on late-fs`, after the `fs` action has run `mount_all` and made `/vendor` available. The earlier `early-init` placement ran before the vendor partition existed. The init action waits for `audio_apr.ko` and then loads the A20s audio module set through the packaged `modules.dep` graph. `tests/test_audio_module_startup.py` guards this ordering and checks that every requested module is packaged.
 
 ### Audio HAL compatibility gate
 
