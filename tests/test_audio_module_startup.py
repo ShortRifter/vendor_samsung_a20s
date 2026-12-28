@@ -14,11 +14,11 @@ MODULE_DIR = ROOT / "lib/modules"
 
 COMMAND = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules"
 assert INIT.count(COMMAND) == 1, "expected exactly one Qualcomm audio modprobe command"
-assert re.search(r"(?m)^on late-fs\\n(?:(?!^on ).*\\n)*?    wait /vendor/lib/modules/audio_apr\\.ko 5\\n"
-                 r"(?:(?!^on ).*\\n)*?    " + re.escape(COMMAND), INIT), (
+assert re.search(r"(?m)^on late-fs\n(?:(?!^on ).*\n)*?    wait /vendor/lib/modules/audio_apr\.ko 5\n"
+                 r"(?:(?!^on ).*\n)*?    " + re.escape(COMMAND), INIT), (
     "audio modules must load at late-fs after the fs-stage vendor mount, after waiting for audio_apr.ko"
 )
-assert not re.search(r"(?m)^on (?:early-init|post-fs)\\n(?:(?!^on ).*\\n)*?" + re.escape(COMMAND), INIT), (
+assert not re.search(r"(?m)^on (?:early-init|post-fs)\n(?:(?!^on ).*\n)*?" + re.escape(COMMAND), INIT), (
     "audio modules must load from late-fs, not early-init or post-fs"
 )
 
@@ -29,7 +29,7 @@ modprobe = ROOT / "bin/modprobe"
 assert modprobe.is_symlink(), "bin/modprobe must remain the toolbox applet symlink"
 assert os.readlink(modprobe) == "toolbox", "modprobe symlink target changed unexpectedly"
 assert re.search(
-    r"(?m)^/\\(vendor\\|system/vendor\\)/bin/toolbox\\s+u:object_r:vendor_toolbox_exec:s0$",
+    r"(?m)^/\(vendor\|system/vendor\)/bin/toolbox\s+u:object_r:vendor_toolbox_exec:s0$",
     FILE_CONTEXTS,
 ), "vendor/bin/toolbox must be labeled vendor_toolbox_exec"
 assert "(allow vendor_modprobe vendor_toolbox_exec_30_0 (file (read getattr map execute open entrypoint)))" in SEPOLICY, (
@@ -41,7 +41,7 @@ assert "(allow vendor_modprobe vendor_toolbox_exec_30_0 (file (read getattr map 
 block = INIT.split(COMMAND, 1)[1].splitlines()[0]
 requested = block.split()
 assert requested, "empty audio module list"
-dep_names = set(re.findall(r"(?:^|/)((?:audio_[A-Za-z0-9_]+)\\.ko):", DEP, re.M))
+dep_names = set(re.findall(r"(?:^|/)((?:audio_[A-Za-z0-9_]+)\.ko):", DEP, re.M))
 packaged = {Path(name).stem for name in LOAD if name.startswith("audio_") and name.endswith(".ko")}
 for name in requested:
     assert name.startswith("audio_"), f"unexpected non-audio module in audio load list: {name}"
