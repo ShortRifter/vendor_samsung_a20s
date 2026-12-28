@@ -38,6 +38,13 @@ assert "(allow vendor_modprobe vendor_toolbox_exec_30_0 (file (read getattr map 
     "vendor_modprobe must retain its SELinux execute permission for vendor_toolbox_exec"
 )
 
+# adsprpcd runs as system in its own SELinux domain. Its ADSP domain-0
+# initialization opens /dev/adsprpc-smd (qdsp_device); without this rule,
+# apps_dev_init/open_dev fails with EPERM before audio DSP services can start.
+assert "(allow adsprpcd qdsp_device (chr_file (ioctl read write getattr lock map open)))" in SEPOLICY, (
+    "adsprpcd must be allowed to access the FastRPC ADSP device"
+)
+
 # Every audio module requested by init must be present in modules.load,
 # modules.dep and the actual payload. A stale index must not pass this test.
 block = INIT.split(COMMAND, 1)[1].splitlines()[0]
