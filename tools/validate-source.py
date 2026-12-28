@@ -193,9 +193,12 @@ on late-fs
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules audio_apr audio_adsp_loader audio_q6_notifier audio_q6 audio_usf audio_native audio_pinctrl_wcd audio_swr audio_platform audio_swr_ctrl audio_hdmi audio_wcd9xxx audio_wcd_core audio_wsa881x_analog audio_wsa881x audio_AW87329 audio_mbhc audio_stub audio_digital_cdc audio_analog_cdc audio_wcd_cpe audio_cpe_lsm audio_wcd9335 audio_machine_sdm450 audio_machine_ext_sdm450
 
 """
-post_fs=b"on post-fs\n    write /proc/sys/kernel/sched_boost 1\n"
-require(expected.count(post_fs)>=1,"missing post-fs sched boost trigger")
-expected=expected.replace(post_fs,audio_block+post_fs,1)
+early_audio=(
+    b"on early-init\\n"
+    + b"    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules audio_apr audio_adsp_loader audio_q6_notifier audio_q6 audio_usf audio_native audio_pinctrl_wcd audio_swr audio_platform audio_swr_ctrl audio_hdmi audio_wcd9xxx audio_wcd_core audio_wsa881x_analog audio_wsa881x audio_AW87329 audio_mbhc audio_stub audio_digital_cdc audio_analog_cdc audio_wcd_cpe audio_cpe_lsm audio_wcd9335 audio_machine_sdm450 audio_machine_ext_sdm450\\n"
+)
+require(expected.count(early_audio)==1,"unexpected original early-init audio module command")
+expected=expected.replace(early_audio,audio_block+b"on post-fs\\n",1)
 require(read(p)==expected,"unexpected target init changes")
 for line in read(p).decode().splitlines():
     if "modprobe -a -d /vendor/lib/modules " in line and not line.lstrip().startswith("#"):
