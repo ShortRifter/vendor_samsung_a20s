@@ -1,0 +1,35 @@
+name: lib64 audit tools
+
+on:
+  push:
+    branches:
+      - rewrite/a20s-android17-vendor
+    paths:
+      - "tools/audit-lib64-compat.py"
+      - "tools/compare-lib64-donor.py"
+      - "tests/test_lib64_audit.py"
+      - ".github/workflows/lib64-audit-tools.yml"
+  pull_request:
+    paths:
+      - "tools/audit-lib64-compat.py"
+      - "tools/compare-lib64-donor.py"
+      - "tests/test_lib64_audit.py"
+      - ".github/workflows/lib64-audit-tools.yml"
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Compile audit tools
+        run: python -m py_compile tools/audit-lib64-compat.py tools/compare-lib64-donor.py
+      - name: Run dependency-resolution tests
+        run: python -m unittest discover -s tests -p "test_lib64_audit.py" -v
+      - name: Check CLI entry points
+        run: |
+          python tools/audit-lib64-compat.py --help
+          python tools/compare-lib64-donor.py --help
