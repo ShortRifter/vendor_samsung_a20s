@@ -11,6 +11,7 @@ LOAD = (ROOT / "lib/modules/modules.load").read_text().splitlines()
 FILE_CONTEXTS = (ROOT / "etc/selinux/vendor_file_contexts").read_text()
 SEPOLICY = (ROOT / "etc/selinux/vendor_sepolicy.cil").read_text()
 MODULE_DIR = ROOT / "lib/modules"
+TOOLBOX = (ROOT / "bin/toolbox").read_bytes()
 
 COMMAND = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules"
 assert INIT.count(COMMAND) == 1, "expected exactly one Qualcomm audio modprobe command"
@@ -28,6 +29,7 @@ assert not re.search(r"(?m)^on (?:early-init|post-fs)\n(?:(?!^on ).*\n)*?" + re.
 modprobe = ROOT / "bin/modprobe"
 assert modprobe.is_symlink(), "bin/modprobe must remain the toolbox applet symlink"
 assert os.readlink(modprobe) == "toolbox", "modprobe symlink target changed unexpectedly"
+assert b"modprobe [-alrqvsDb]" in TOOLBOX, "vendor toolbox does not include the modprobe applet"
 assert re.search(
     r"(?m)^/\(vendor\|system/vendor\)/bin/toolbox\s+u:object_r:vendor_toolbox_exec:s0$",
     FILE_CONTEXTS,
