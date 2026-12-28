@@ -49,8 +49,9 @@ jobs:
           python3 -m py_compile tools/validate-source.py tools/audit-vendor.py tools/validate-android17-vendor.py tools/audit-elf-abis.py tools/build-android17-vendor.py tools/validate-arm64-integration.py tools/validate-hybrid-vendor.py tools/validate-wifi-runtime.py
           python3 tools/validate-source.py
           python3 tools/validate-wifi-runtime.py
-          python3 tests/test_audio_module_startup.py
           python3 tools/validate-arm64-integration.py
+      - name: Verify Qualcomm audio module startup and SELinux labeling
+        run: python3 tests/test_audio_module_startup.py
       - name: Audit vendor payload and hybrid ABI invariants
         run: |
           mkdir -p artifacts
