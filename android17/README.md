@@ -21,6 +21,10 @@ The baseline audit finds 1,346 ARM32 ELF objects: 1,329 standalone and 17 embedd
 
 
 
+### Audio kernel-module startup ordering
+
+The Qualcomm audio codec/DSP module load is triggered from `on post-fs`, after `mount_all` has made `/vendor` available. The previous `early-init` placement ran before the vendor partition existed, so `/vendor/bin/modprobe` and `/vendor/lib/modules` could not be relied on at that stage. The init action now waits for `audio_apr.ko` and then loads the A20s audio module set through the packaged `modules.dep` graph. `tests/test_audio_module_startup.py` guards this ordering and checks that every requested module is packaged.
+
 ### Audio HAL compatibility gate
 
 The stock A207M audio service executable is ARM32, so it cannot be reused as the Android 17 AArch64 process. The product build supplies the standard AOSP HIDL audio service as AArch64, with `android_hardware_audio.run_64bit=true`. The Qualcomm primary HAL is already available as `lib64/hw/audio.primary.msm8953.so`; the assembler verifies that it is ELF64/AArch64 before constructing the image.
