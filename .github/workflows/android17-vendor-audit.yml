@@ -29,6 +29,7 @@ on:
       - 'docs/**'
       - 'android17/**'
       - 'README.md'
+      - 'tests/**'
       - '.github/workflows/android17-vendor-audit.yml'
   workflow_dispatch:
 
