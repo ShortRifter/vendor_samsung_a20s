@@ -16806,7 +16806,7 @@
 (dontaudit init_30_0 adsprpcd (process (noatsecure)))
 (allow init_30_0 adsprpcd (process (siginh rlimitinh)))
 (typetransition init_30_0 adsprpcd_exec process adsprpcd)
-(allow adsprpcd qdsp_device (chr_file (ioctl read write getattr lock map open watch watch_reads)))
+(allow adsprpcd qdsp_device (chr_file (ioctl read getattr lock map open watch watch_reads)))
 (allow adsprpcd xdsp_device (chr_file (ioctl read getattr lock map open watch watch_reads)))
 (allow adsprpcd adsprpcd_file (dir (ioctl read getattr lock open watch watch_reads search)))
 (allow adsprpcd adsprpcd_file (file (ioctl read getattr lock map open watch watch_reads)))
