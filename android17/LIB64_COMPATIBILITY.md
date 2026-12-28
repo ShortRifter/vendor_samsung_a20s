@@ -57,11 +57,21 @@ Extract each donor's `vendor/lib64` tree separately and run:
 python3 tools/compare-lib64-donor.py \
     --target lib64 \
     --donor /path/to/donor/vendor/lib64 \
+    --system-lib64 /path/to/target/system/lib64 \
+    --system-lib64 /path/to/target/system_ext/lib64 \
     --output artifacts/a20s-vs-donor-lib64.json
 ```
 
 The comparison matches donor objects by ELF SONAME and reports exact hashes,
-missing SONAMEs and same-SONAME/different-content cases. It deliberately
-does not approve imports. The generic Qualcomm candidate queue is limited
-to common-looking library names; all other non-platform, non-obviously
-hardware-specific objects remain in manual review.
+missing SONAMEs and same-SONAME/different-content cases. Optional
+`--system-lib64` roots let the checker account for libraries already supplied
+by the target system image/VNDK. Each candidate also gets a direct
+`DT_NEEDED` resolution result: dependencies satisfied by the target,
+dependencies found only in the donor, and unresolved dependencies. A
+donor-only dependency is not automatically safe to import; it must go through
+the same classification and ABI review. This is direct-dependency triage, not
+a complete transitive linker-namespace or symbol-compatibility proof.
+
+The comparison deliberately does not approve imports. The generic Qualcomm
+candidate queue is limited to common-looking library names; all other
+non-platform, non-obviously hardware-specific objects remain in manual review.
