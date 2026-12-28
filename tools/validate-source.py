@@ -18,7 +18,7 @@ for alias in ("felicalock","felica","mfw","mfs","mfm","mfc"):
         expected=expected.replace(b,b"",1)
 # The ADSP FastRPC daemon must be able to open the domain-0 QDSP device.
 # This is the narrowly reviewed addition; reject any other policy drift.
-expected += b"(allow adsprpcd qdsp_device (chr_file (ioctl read write getattr lock map open)))\\n"
+expected += b"(allow adsprpcd qdsp_device (chr_file (ioctl read write getattr lock map open)))\n"
 require(read(p)==expected,"unreviewed SELinux edits")
 p="etc/selinux/vendor_property_contexts"
 old=b"vendor.bluetooth_fw_ver   u:object_r:vendor_btfw_prop:s0"
