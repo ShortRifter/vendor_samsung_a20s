@@ -10,12 +10,12 @@ LOAD = (ROOT / "lib/modules/modules.load").read_text().splitlines()
 
 COMMAND = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules"
 assert INIT.count(COMMAND) == 1, "expected exactly one Qualcomm audio modprobe command"
-assert re.search(r"(?m)^on post-fs\n(?:(?!^on ).*\n)*?    wait /vendor/lib/modules/audio_apr\.ko 5\n"
+assert re.search(r"(?m)^on late-fs\n(?:(?!^on ).*\n)*?    wait /vendor/lib/modules/audio_apr\.ko 5\n"
                  r"(?:(?!^on ).*\n)*?    " + re.escape(COMMAND), INIT), (
-    "audio modules must load after vendor mount in post-fs, after waiting for audio_apr.ko"
+    "audio modules must load at late-fs after the fs-stage vendor mount, after waiting for audio_apr.ko"
 )
-assert not re.search(r"(?m)^on early-init\n(?:(?!^on ).*\n)*?" + re.escape(COMMAND), INIT), (
-    "audio modules must not be loaded during early-init"
+assert not re.search(r"(?m)^on (?:early-init|post-fs)\n(?:(?!^on ).*\n)*?" + re.escape(COMMAND), INIT), (
+    "audio modules must load from late-fs, not early-init or post-fs"
 )
 
 # Every audio module requested by init must be present in the packaged module set
@@ -30,4 +30,4 @@ for name in requested:
     assert name in packaged, f"{name}.ko is not listed in modules.load"
     assert name in dep_names, f"{name}.ko has no modules.dep entry"
 
-print(f"Verified post-fs audio module loading and {len(requested)} packaged audio modules.")
+print(f"Verified late-fs audio module loading and {len(requested)} packaged audio modules.")
