@@ -49,7 +49,11 @@ p="etc/selinux/vendor_file_contexts"
 old=b"/sys/devices/virtual/block/dm-[0-9]+/queue/read_ahead_kb u:object_r:sysfs_mmc_host:s0\n"
 expected=original(p)
 require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
-require(read(p)==expected.replace(old,b"",1),"unreviewed vendor file context edits")
+expected=expected.replace(old,b"",1)
+toolbox_context=b"/(vendor|system/vendor)/bin/toolbox_vendor  u:object_r:vendor_toolbox_exec:s0\\n"
+require(expected.count(toolbox_context)==1,"unexpected vendor toolbox context")
+expected=expected.replace(toolbox_context,toolbox_context+b"/(vendor|system/vendor)/bin/toolbox         u:object_r:vendor_toolbox_exec:s0\\n",1)
+require(read(p)==expected,"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
 allowed=removed|{"build.prop","bin/boringssl_self_test32","etc/init/boringssl_self_test.rc","etc/init/emservice.rc","etc/init/init.vendor.rilchip.rc","etc/selinux/vendor_file_contexts","etc/selinux/vendor_sepolicy.cil","etc/selinux/vendor_property_contexts","ueventd.rc","etc/fstab.qcom","etc/init/hw/init.qcom.rc","etc/init/hw/init.target.rc","etc/init/wifi.rc","etc/init/wifi_netfix.rc","etc/init/android.hardware.gatekeeper@1.0-service-qti.rc","lib/modules/wlan.ko","lib/modules/pronto_wlan.ko","etc/wifi/WCNSS_qcom_cfg.ini","firmware/wlan/prima/WCNSS_qcom_cfg.ini","docs/64bit-only-migration.md","docs/arm64-only-migration-blockers.md"}
