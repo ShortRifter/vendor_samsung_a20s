@@ -25,12 +25,11 @@ for abi in ("lib", "lib64"):
 
 COMMAND = "exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules"
 assert INIT.count(COMMAND) == 1, "expected exactly one Qualcomm audio modprobe command"
-assert re.search(r"(?m)^on late-fs\n(?:(?!^on ).*\n)*?    wait /vendor/lib/modules/audio_apr\.ko 5\n"
-                 r"(?:(?!^on ).*\n)*?    " + re.escape(COMMAND), INIT), (
-    "audio modules must load at late-fs after the fs-stage vendor mount, after waiting for audio_apr.ko"
+assert re.search(r"(?m)^on early-init\n(?:(?!^on ).*\n)*?    " + re.escape(COMMAND), INIT), (
+    "audio modules must load at the stock A20s early-init trigger"
 )
-assert not re.search(r"(?m)^on (?:early-init|post-fs)\n(?:(?!^on ).*\n)*?" + re.escape(COMMAND), INIT), (
-    "audio modules must load from late-fs, not early-init or post-fs"
+assert not re.search(r"(?m)^on (?:late-fs|post-fs)\n(?:(?!^on ).*\n)*?" + re.escape(COMMAND), INIT), (
+    "audio modules must match stock early-init ordering, not late-fs or post-fs"
 )
 
 # /vendor/bin/modprobe is a symlink to toolbox. The vendor_modprobe domain
@@ -85,4 +84,4 @@ for filename in LOAD:
     assert int.from_bytes(blob[18:20], "little") == 183, f"{filename} is not AArch64"
     assert expected_vermagic in blob, f"{filename} vermagic does not match the A20s kernel"
 
-print(f"Verified SELinux-executable modprobe path, late-fs loading, {len(requested)} init modules and AArch64 kernel ABI.")
+print(f"Verified SELinux-executable modprobe path, stock early-init loading, {len(requested)} init modules and AArch64 kernel ABI.")
