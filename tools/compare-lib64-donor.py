@@ -82,22 +82,55 @@ def inventory(root):
     return result
 
 
+def dependency_map(items):
+    """Index loadable objects by SONAME, preserving duplicates for ambiguity."""
+    result = {}
+    for item in items:
+        if item["elf_class"] == 64 and item["machine"] == 183:
+            result.setdefault(item["soname"], []).append(item)
+    return result
+
+
+def resolve_dependencies(item, target_by_soname, donor_by_soname, system_by_soname):
+    """Resolve direct DT_NEEDED entries without pretending donor-only is safe."""
+    resolved, donor_only, unresolved = [], [], []
+    for needed in item["needed"]:
+        if needed in target_by_soname or needed in system_by_soname:
+            resolved.append(needed)
+        elif needed in donor_by_soname:
+            donor_only.append(needed)
+        else:
+            unresolved.append(needed)
+    return {
+        "target_satisfied": resolved,
+        "donor_only": donor_only,
+        "unresolved": unresolved,
+        "complete_on_target": not donor_only and not unresolved,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--target", type=pathlib.Path, required=True,
                    help="A20s vendor/lib64 directory")
     p.add_argument("--donor", type=pathlib.Path, required=True,
                    help="donor vendor/lib64 directory")
+    p.add_argument("--system-lib64", type=pathlib.Path, action="append", default=[],
+                   help="optional Android system/lib64 or VNDK directory; may be repeated")
     p.add_argument("--output", type=pathlib.Path)
     args = p.parse_args()
     target, donor = args.target.resolve(), args.donor.resolve()
+    system_roots = [x.resolve() for x in args.system_lib64]
     if not target.is_dir() or not donor.is_dir():
         p.error("both --target and --donor must be existing directories")
+    if any(not x.is_dir() for x in system_roots):
+        p.error("every --system-lib64 path must be an existing directory")
 
     target_items, donor_items = inventory(target), inventory(donor)
-    target_by_soname = {}
-    for item in target_items:
-        target_by_soname.setdefault(item["soname"], []).append(item)
+    system_items = [item for root in system_roots for item in inventory(root)]
+    target_by_soname = dependency_map(target_items)
+    donor_by_soname = dependency_map(donor_items)
+    system_by_soname = dependency_map(system_items)
 
     comparisons = []
     for item in donor_items:
@@ -110,13 +143,16 @@ def main():
             status = "exact_match_already_present"
         else:
             status = "same_soname_different_blob"
+        deps = resolve_dependencies(item, target_by_soname, donor_by_soname,
+                                     system_by_soname)
         comparisons.append({
             "donor": item,
             "target_matches": matches,
             "status": status,
+            "dependency_resolution": deps,
             "import_decision": "not_approved",
             "note": ("Exact content already exists; no import needed." if status == "exact_match_already_present"
-                     else "Review ABI, dependency closure, symbol versions, consumer and hardware assumptions before any import.")
+                     else "Review dependency closure, exported symbols, consumer and hardware assumptions before any import.")
         })
 
     report = {
@@ -125,11 +161,18 @@ def main():
         "target_elf_count": len(target_items),
         "donor_elf_count": len(donor_items),
         "donor_review_count": len(comparisons),
+        "system_lib64_roots": [str(x) for x in system_roots],
+        "dependency_counts": {
+            "complete_on_target": sum(1 for x in comparisons if x["dependency_resolution"]["complete_on_target"]),
+            "donor_only_dependencies": sum(1 for x in comparisons if x["dependency_resolution"]["donor_only"]),
+            "unresolved_dependencies": sum(1 for x in comparisons if x["dependency_resolution"]["unresolved"]),
+        },
         "counts": {s: sum(1 for x in comparisons if x["status"] == s)
                    for s in ("missing_from_target", "exact_match_already_present",
                              "same_soname_different_blob")},
         "comparisons": comparisons,
-        "warning": "A SONAME match is not ABI compatibility. No files were copied or modified."
+        "warning": ("Direct dependency resolution is not full transitive ABI validation. "
+                    "A SONAME match is not ABI compatibility. No files were copied or modified.")
     }
     rendered = json.dumps(report, indent=2) + "\n"
     if args.output:
