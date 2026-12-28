@@ -50,9 +50,9 @@ old=b"/sys/devices/virtual/block/dm-[0-9]+/queue/read_ahead_kb u:object_r:sysfs_
 expected=original(p)
 require(expected.count(old)==1,"unexpected stock dm read-ahead rule")
 expected=expected.replace(old,b"",1)
-toolbox_context=b"/(vendor|system/vendor)/bin/toolbox_vendor  u:object_r:vendor_toolbox_exec:s0\\n"
+toolbox_context=b"/(vendor|system/vendor)/bin/toolbox_vendor  u:object_r:vendor_toolbox_exec:s0\n"
 require(expected.count(toolbox_context)==1,"unexpected vendor toolbox context")
-expected=expected.replace(toolbox_context,toolbox_context+b"/(vendor|system/vendor)/bin/toolbox         u:object_r:vendor_toolbox_exec:s0\\n",1)
+expected=expected.replace(toolbox_context,toolbox_context+b"/(vendor|system/vendor)/bin/toolbox         u:object_r:vendor_toolbox_exec:s0\n",1)
 require(read(p)==expected,"unreviewed vendor file context edits")
 removed={"etc/selinux/"+n for n in ("precompiled_sepolicy","precompiled_sepolicy.plat_sepolicy_and_mapping.sha256","precompiled_sepolicy.product_sepolicy_and_mapping.sha256","precompiled_sepolicy.system_ext_sepolicy_and_mapping.sha256")}
 for p in removed: require(not (ROOT/p).exists(),"stale policy cache "+p)
