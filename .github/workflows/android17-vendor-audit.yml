@@ -16,7 +16,7 @@ on:
       - 'README.md'
       - '.github/workflows/android17-vendor-audit.yml'
   push:
-    branches: [main]
+    branches: [main, rewrite/a20s-android17-vendor]
     paths:
       - 'build.prop'
       - 'etc/**'
