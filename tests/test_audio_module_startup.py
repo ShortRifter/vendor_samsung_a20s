@@ -55,13 +55,14 @@ for name in requested:
 # or symbol-version errors even though the module index looks complete.
 expected_vermagic = (
     b"vermagic=4.9.227-perf-22853213 SMP preempt "
-    b"mod_unload modversions aarch64\\0"
+    b"mod_unload modversions aarch64\0"
 )
+assert set(requested) == packaged, "init module list does not exactly match packaged audio modules"
 for filename in LOAD:
     if not (filename.startswith("audio_") and filename.endswith(".ko")):
         continue
     blob = (MODULE_DIR / filename).read_bytes()
-    assert blob[:6] == b"\\x7fELF\\x02\\x01", f"{filename} is not a 64-bit little-endian ELF"
+    assert blob[:6] == b"\x7fELF\x02\x01", f"{filename} is not a 64-bit little-endian ELF"
     assert int.from_bytes(blob[18:20], "little") == 183, f"{filename} is not AArch64"
     assert expected_vermagic in blob, f"{filename} vermagic does not match the A20s kernel"
 
