@@ -33,12 +33,13 @@ import /vendor/etc/init/hw/init.samsung.rc
 # The stock init.a20s.rc only starts Samsung system-side sswap/pageboostd;
 # neither is supplied by this vendor. Leave these optional imports out of GSI bring-up.
 
-# Load Qualcomm audio drivers only after mount_all has mounted /vendor.
-# early-init runs before vendor is available, so modprobe silently cannot
-# resolve these modules and the audio HAL starts without its DSP/codec stack.
-on post-fs
+# Load Qualcomm audio drivers at late-fs: mount_all in the fs action
+# has mounted /vendor by this point, while audio services have not started.
+on late-fs
     wait /vendor/lib/modules/audio_apr.ko 5
     exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe -a -d /vendor/lib/modules audio_apr audio_adsp_loader audio_q6_notifier audio_q6 audio_usf audio_native audio_pinctrl_wcd audio_swr audio_platform audio_swr_ctrl audio_hdmi audio_wcd9xxx audio_wcd_core audio_wsa881x_analog audio_wsa881x audio_AW87329 audio_mbhc audio_stub audio_digital_cdc audio_analog_cdc audio_wcd_cpe audio_cpe_lsm audio_wcd9335 audio_machine_sdm450 audio_machine_ext_sdm450
+
+on post-fs
     write /proc/sys/kernel/sched_boost 1
     symlink /data/tombstones /tombstones
 
